@@ -143,10 +143,28 @@ This schema will allow you to store everything and fetch it relatively easily.
 
 (Indexes should be added to user_id in the two places it's a foreign to improve speed).
 
+## UserRepresentation
+
+Your StorageDelegate will need to return the User objects that your app wants to work with.
+
+This might be an instance of your User model if you're using an ActiveRecord ORM, or some sort of lib class.
+Solution10\Auth truly doesn't care, all we ask is that you return classes that implement
+Solution10\Auth\UserRepresentation.
+
+It's dead easy, it's just the one function:
+
+```php
+public function id();
+```
+
+The return can be an int, a string, a blob, whatever your app uses. This ID will be passed
+around to identify users, so make sure your StorageDelegate would understand it, and that your
+SessionDelegate can write it into it's data store.
+
 ## Bringing it all together
 
-So you've now written a fantastic SessionDelegate and a spectacular StorageDelegate. How do you get
-Auth to use them?
+So you've now written a fantastic SessionDelegate and a spectacular StorageDelegate that returns beautiful
+UserRepresentation implementers. How do you get Auth to use them?
 
 Dead simple, pass them in the constructor when you fire up an instance:
 
@@ -156,3 +174,5 @@ $storage = new SpectacularStorageDelegate();
 
 $auth = new Auth('my-fancy-auth', $session, $storage);
 ```
+
+And that, as they say, is that.
