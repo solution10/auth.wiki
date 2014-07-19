@@ -3,7 +3,20 @@ Solution10\Auth contains a flexible and powerful permissions model.
 You can define broad access control groups called "Packages" and for mis-behaving users
 you can also override specific permissions.
 
-But more on that later. Let's start with the basics.
+But more on that later.
+
+## Contents
+
+- [Defining Access with Packages](#defining-access-with-packages)
+    - [The init() function](#the-init-function)
+    - [Rules](#rules)
+    - [Callbacks](#callbacks)
+- [Adding a Package to a User](#adding-a-package-to-a-user)
+- [Asking for Permission](#asking-for-permission)
+- [Multiple Packages (Precedence)](#multiple-packages-precedence)
+- [Overrides](#overrides)
+    - [Where do Overrides sit in Precedence?](#where-do-overrides-sit-in-precedence)
+
 
 ## Defining Access with Packages
 
@@ -19,16 +32,16 @@ class DefaultPackage extends Package
     {
         $this
             ->precedence(1)
-            ->addRule('login', true)
-            ->addRules(
+
+            // Set individually:
+            ->permission('login', true)
+
+            // Or as a massive array:
+            ->permissions(
                 array(
                     'postTopics'    => true,
                     'postStickies'  => false,
-                )
-            )
-            ->addCallback('editPost', array($this, 'editPost'))
-            ->addCallbacks(
-                array(
+                    'editPost' => array($this, 'editPost'),
                     'privateMessage'    => __NAMESPACE__ . '\Package::privateMessage',
                     'lockTopic'         => function ($user, $topic) {
                         return $thisUser->isAdmin();
@@ -97,6 +110,8 @@ Notice we only pass the ID of the user we want to add? This is so you can quickl
 packages to multiple users without needing to do full DB lookups for them. Auth cares about your
 performance!
 
+Check the API docs for how to remove and list packages attached to a user.
+
 ## Asking for Permission
 
 So now we have a user with the DefaultPackage. How can we check that they can do stuff?
@@ -146,8 +161,8 @@ class BasicPackage extends Package
     {
         $this
             ->precedence(1)
-            ->addRule('login', true)
-            ->addRule('lockTopics', false);
+            ->permission('login', true)
+            ->permission('lockTopics', false);
     }
 }
 
@@ -157,7 +172,7 @@ class AdminPackage extends Package
     {
         $this
             ->precedence(10)
-            ->addRule('lockTopics', true);
+            ->permission('lockTopics', true);
     }
 }
 
@@ -188,7 +203,7 @@ class BasicPackage extends Package
     {
         $this
             ->precedence(1)
-            ->addCallback('editPost', function (UserRepresentation $user, $post) {
+            ->permission('editPost', function (UserRepresentation $user, $post) {
                 return $user->id() === $post->user->id();
             });
     }
@@ -200,10 +215,54 @@ class AdminPackage extends Package
     {
         $this
             ->precedence(10)
-            ->addRule('editPost', true);
+            ->permission('editPost', true);
     }
 }
 ```
 
-OK, this API is bonkers. I need to refactor addRule(s) and addCallback(s) to both use the same
-data structure and setting function. brb.
+As you can see, the editPost permission has gone from being a tricky decision about post
+ownership when a lowly user asks for it, to a dead simple YES when an admin asks for it.
+
+This behaviour means you can and should keep permission callbacks super simple and over-write
+from packages higher up the chain.
+
+See the API docs for more information on Packages, they're heavily documented and tested.
+
+## Overrides
+
+Packages are great and all, but sometimes you have problem users. Those numptys who just need
+a banhammer to the face for a while. How are you supposed to do this with broad access control
+like Packages?
+
+Well, you could create a MoronPackage class with the good bits turned off, but that's not granular
+enough. Maybe you just want to stop them posting for a bit.
+
+Enter; Overrides.
+
+Let's say I'm using that DefaultPackage from the first section on this page, but User 27 is being
+a moron and spamming. I can disable just his postTopics permission like so:
+
+```php
+$auth->overridePermissionforUser(27, 'postTopics', false);
+```
+
+And boom, User 27 now can't postTopics. Everyone else with DefaultPackage can continue to postTopic's
+it's just User 27 that's affected.
+
+At the end of their ban, you can remove the override like so:
+
+```php
+$auth->removeOverrideForUser(27, 'postTopics');
+```
+
+If you find you've set a lot of overrides onto a user and want to clear them all, you can do the
+following:
+
+```php
+$auth->resetOverridesForUser(27);
+```
+
+### Where do Overrides sit in Precedence?
+
+Overrides **always** sit at the top of the inheritance tree. You can't reset an override by adding
+more Packages to a user, only removing or resetting the Overrides will do that.
