@@ -1,1 +1,0 @@
-- [API Docs](http://github.com/Solution10/auth/tree/master/api)
