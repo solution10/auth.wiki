@@ -93,7 +93,7 @@ callback!
 
 Your callbacks **must** return a boolean. They **must not** throw exceptions.
 
-## Adding a Package to a User
+## Managing the Packages on a User
 
 Sweet, so we have our awesome package, how do we add it to a user?
 
@@ -103,14 +103,35 @@ Like so:
 $user = new UserImplementingUserRepresentation();
 $defaultPackage = new DefaultPackage();
 
-$auth->addPackageToUser($user->id(), $defaultPackage);
+$auth->addPackageToUser($user, $defaultPackage);
 ```
 
-Notice we only pass the ID of the user we want to add? This is so you can quickly and lightly add
-packages to multiple users without needing to do full DB lookups for them. Auth cares about your
-performance!
+What about removing packages?
 
-Check the API docs for how to remove and list packages attached to a user.
+```php
+$user = new UserImplementingUserRepresentation();
+$defaultPackage = new DefaultPackage();
+
+$auth->removePackageFromUser($user, $package);
+```
+
+And you can also easily grab information on what packages a user has like so:
+
+```php
+$user = new UserImplementingUserRepresentation();
+
+if ($auth->hasPackage(new AdminPackage()) || $auth->hasPackage('Moderator')) {
+    echo 'Hello Staff Member!';
+}
+
+$allPackages = $auth->packagesForUser($user);
+
+echo 'You are a...<br>';
+foreach ($packages as $package) {
+    echo $package->name().'<br>';
+}
+```
+
 
 ## Asking for Permission
 
@@ -118,16 +139,19 @@ So now we have a user with the DefaultPackage. How can we check that they can do
 
 ```php
 if ($auth->can('login')) {
-    echo 'Yep, this user can login!';
+    echo 'Yep, the current user can login!';
 }
 ```
 
-The can() function uses the name you defined in init() to check the permissions of the user.
+The can() function uses the name you defined in init() to check the permissions of the user who
+is currently signed into this Auth instance.
 
 You can also check the permission of *any* user with userCan():
 
 ```php
-if ($auth->userCan(27, 'login')) {
+$user = new UserImplementingUserRepresentation(27);
+
+if ($auth->userCan($user, 'login')) {
     echo 'User 27 can login too!';
 }
 ```
@@ -139,7 +163,8 @@ if ($auth->can('editPost', [$post]) {
     echo 'User can edit this post';
 }
 
-if ($auth->userCan(27, 'privateMessage') === false) {
+$user = new UserImplementingUserRepresentation(27);
+if ($auth->userCan($user, 'privateMessage') === false) {
     echo 'User 27 can\'t send private messages.';
 }
 ```
@@ -176,8 +201,9 @@ class AdminPackage extends Package
     }
 }
 
-$auth->addPackageToUser(1, new BasicPackage());
-$auth->addPackageToUser(1, new AdminPackage());
+$user = new UserImplementingUserRepresentation();
+$auth->addPackageToUser($user, new BasicPackage());
+$auth->addPackageToUser($user, new AdminPackage());
 ```
 
 Precedence allows us to do a form on inheritance between packages without
@@ -243,7 +269,8 @@ Let's say I'm using that DefaultPackage from the first section on this page, but
 a moron and spamming. I can disable just his postTopics permission like so:
 
 ```php
-$auth->overridePermissionforUser(27, 'postTopics', false);
+$user = new UserImplementingUserRepresentation(27);
+$auth->overridePermissionforUser($user, 'postTopics', false);
 ```
 
 And boom, User 27 now can't postTopics. Everyone else with DefaultPackage can continue to postTopic's
@@ -252,14 +279,16 @@ it's just User 27 that's affected.
 At the end of their ban, you can remove the override like so:
 
 ```php
-$auth->removeOverrideForUser(27, 'postTopics');
+$user = new UserImplementingUserRepresentation(27);
+$auth->removeOverrideForUser($user, 'postTopics');
 ```
 
 If you find you've set a lot of overrides onto a user and want to clear them all, you can do the
 following:
 
 ```php
-$auth->resetOverridesForUser(27);
+$user = new UserImplementingUserRepresentation(27);
+$auth->resetOverridesForUser($user);
 ```
 
 ### Where do Overrides sit in Precedence?
