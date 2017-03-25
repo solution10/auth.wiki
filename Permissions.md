@@ -11,7 +11,7 @@ But more on that later.
     - [The init() function](#the-init-function)
     - [Rules](#rules)
     - [Callbacks](#callbacks)
-- [Adding a Package to a User](#adding-a-package-to-a-user)
+- [Managing the Packages on a User](#managing-the-packages-on-a-user)
 - [Asking for Permission](#asking-for-permission)
 - [Multiple Packages (Precedence)](#multiple-packages-precedence)
 - [Overrides](#overrides)
